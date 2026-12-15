@@ -1,0 +1,80 @@
+name: Build WhatsApp tampilan iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      update_url:
+        description: "Link halaman update (dibuka dari shortcut 'Cek Update'). Isi dengan link rilis repo ini."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Unduh apktool dan uber-apk-signer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p tools
+          gh release download --repo iBotPeaches/Apktool --pattern 'apktool_*.jar' --dir tools --clobber
+          gh release download --repo patrickfav/uber-apk-signer --pattern '*.jar' --dir tools --clobber
+          mv tools/apktool_*.jar tools/apktool.jar
+          mv tools/uber-apk-signer-*.jar tools/uber-apk-signer.jar
+          ls -la tools
+
+      - name: Gabungkan bagian APK dan cek SHA-256
+        run: |
+          sha256sum -c apks/PARTS-SHA256SUMS.txt
+          cat apks/base.apk.part0001 apks/base.apk.part0002 apks/base.apk.part0003 \
+              apks/base.apk.part0004 apks/base.apk.part0005 apks/base.apk.part0006 \
+              > apks/base.apk
+          sha256sum -c apks/SHA256SUMS.txt
+
+      - name: Decode base.apk
+        run: |
+          rm -rf decoded
+          java -jar tools/apktool.jar d -s -f -o decoded/base apks/base.apk
+
+      - name: Terapkan patch tampilan iOS
+        env:
+          UPDATE_URL: ${{ inputs.update_url != '' && inputs.update_url || format('https://github.com/{0}/releases/latest', github.repository) }}
+        run: bash patch/apply_patch.sh
+
+      - name: Build ulang base.apk
+        run: |
+          mkdir -p build/raw
+          java -jar tools/apktool.jar b decoded/base -o build/raw/base.apk
+
+      - name: Tanda tangan dan zipalign
+        run: |
+          mkdir -p out/signed
+          java -jar tools/uber-apk-signer.jar -a build/raw/base.apk -o out/signed \
+            --ks signing/my.keystore --ksAlias key --ksPass android --ksKeyPass android --overwrite
+          # Samakan nama file hasil sign jadi base.apk
+          mv out/signed/*.apk out/signed/base.apk
+
+      - name: Susun paket .apks (base hasil patch + split asli)
+        run: |
+          mkdir -p out/final
+          cp out/signed/base.apk out/final/base.apk
+          cp apks/split_config.arm64_v8a.apk out/final/
+          cp apks/split_config.xhdpi.apk out/final/
+          cp apks/split_i18n_in.apk out/final/
+          cd out/final && zip -q -9 ../WhatsApp-iOS-style.apks ./*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WhatsApp-iOS-style
+          path: out/WhatsApp-iOS-style.apks
+          retention-days: 14
