@@ -17,6 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Ekstrak paket.zip
+        run: |
+          unzip -q paket.zip
+          ls -la apks patch signing
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -60,9 +65,9 @@ jobs:
         run: |
           mkdir -p out/signed
           java -jar tools/uber-apk-signer.jar -a build/raw/base.apk -o out/signed \
-            --ks signing/my.keystore --ksAlias key --ksPass android --ksKeyPass android --overwrite
+            --ks signing/my.keystore --ksAlias key --ksPass android --ksKeyPass android
           # Samakan nama file hasil sign jadi base.apk
-          mv out/signed/*.apk out/signed/base.apk
+          mv out/signed/base-aligned-signed.apk out/signed/base.apk
 
       - name: Susun paket .apks (base hasil patch + split asli)
         run: |
