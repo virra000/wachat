@@ -19,7 +19,7 @@ jobs:
 
       - name: Ekstrak paket.zip
         run: |
-          unzip -q paket.zip
+          unzip -oq paket.zip
           ls -la apks patch signing
 
       - uses: actions/setup-java@v4
