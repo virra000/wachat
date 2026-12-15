@@ -73,7 +73,7 @@ jobs:
         run: |
           mkdir -p out/splits
           cp apks/split_config.arm64_v8a.apk apks/split_config.xhdpi.apk apks/split_i18n_in.apk out/splits/
-          java -jar tools/uber-apk-signer.jar -a out/splits -o out/splits-signed \
+          java -jar tools/uber-apk-signer.jar -a out/splits -o out/splits-signed --allowResign \
             --ks signing/my.keystore --ksAlias key --ksPass android --ksKeyPass android
           ls -la out/splits-signed
 
