@@ -61,7 +61,7 @@ jobs:
           mkdir -p build/raw
           java -jar tools/apktool.jar b decoded/base -o build/raw/base.apk
 
-      - name: Tanda tangan dan zipalign
+      - name: Tanda tangan dan zipalign base.apk
         run: |
           mkdir -p out/signed
           java -jar tools/uber-apk-signer.jar -a build/raw/base.apk -o out/signed \
@@ -69,13 +69,21 @@ jobs:
           # Samakan nama file hasil sign jadi base.apk
           mv out/signed/base-aligned-signed.apk out/signed/base.apk
 
-      - name: Susun paket .apks (base hasil patch + split asli)
+      - name: Tanda tangan split asli dengan keystore yang sama
+        run: |
+          mkdir -p out/splits
+          cp apks/split_config.arm64_v8a.apk apks/split_config.xhdpi.apk apks/split_i18n_in.apk out/splits/
+          java -jar tools/uber-apk-signer.jar -a out/splits -o out/splits-signed \
+            --ks signing/my.keystore --ksAlias key --ksPass android --ksKeyPass android
+          ls -la out/splits-signed
+
+      - name: Susun paket .apks (semua bertanda tangan sama)
         run: |
           mkdir -p out/final
           cp out/signed/base.apk out/final/base.apk
-          cp apks/split_config.arm64_v8a.apk out/final/
-          cp apks/split_config.xhdpi.apk out/final/
-          cp apks/split_i18n_in.apk out/final/
+          cp out/splits-signed/split_config.arm64_v8a-aligned-signed.apk out/final/split_config.arm64_v8a.apk
+          cp out/splits-signed/split_config.xhdpi-aligned-signed.apk out/final/split_config.xhdpi.apk
+          cp out/splits-signed/split_i18n_in-aligned-signed.apk out/final/split_i18n_in.apk
           cd out/final && zip -q -9 ../WhatsApp-iOS-style.apks ./*.apk
 
       - uses: actions/upload-artifact@v4
